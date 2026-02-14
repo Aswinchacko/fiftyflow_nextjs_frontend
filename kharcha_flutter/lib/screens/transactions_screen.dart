@@ -34,9 +34,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 Expanded(
                   child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
-                    onPressed: () async {
-                      await data.deleteTransaction(t['id']);
-                      if (ctx.mounted) Navigator.pop(ctx);
+                    onPressed: () {
+                      data.deleteTransaction(t['id']).catchError((_) {});
+                      Navigator.pop(ctx);
                     },
                     child: const Text('Delete'),
                   ),
@@ -153,7 +153,6 @@ class _EditTransactionScreenState extends State<_EditTransactionScreen> {
   late String _amount;
   late String _type;
   late String _category;
-  bool _saving = false;
 
   @override
   void initState() {
@@ -192,23 +191,17 @@ class _EditTransactionScreenState extends State<_EditTransactionScreen> {
     });
   }
 
-  Future<void> _save() async {
+  void _save() {
     final amt = double.tryParse(_amount) ?? 0;
     if (amt <= 0) return;
-    setState(() => _saving = true);
-    try {
-      await widget.data.updateTransaction(widget.tx['id'], {
-        'name': _noteController.text.trim().isEmpty ? (_type == 'expense' ? 'Expense' : 'Income') : _noteController.text.trim(),
-        'type': _type == 'expense' ? 'paid' : 'received',
-        'amount': _type == 'expense' ? -amt : amt,
-        'icon': 'wallet',
-        'category': _type == 'expense' ? _category : null,
-      });
-      widget.onDone();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: AppTheme.danger));
-    }
-    if (mounted) setState(() => _saving = false);
+    widget.data.updateTransaction(widget.tx['id'], {
+      'name': _noteController.text.trim().isEmpty ? (_type == 'expense' ? 'Expense' : 'Income') : _noteController.text.trim(),
+      'type': _type == 'expense' ? 'paid' : 'received',
+      'amount': amt,
+      'icon': 'wallet',
+      'category': _type == 'expense' ? _category : null,
+    }).catchError((_) {});
+    widget.onDone();
   }
 
   @override
@@ -290,9 +283,9 @@ class _EditTransactionScreenState extends State<_EditTransactionScreen> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: amt > 0 && !_saving ? _save : null,
+              onPressed: amt > 0 ? _save : null,
               style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              child: Text(_saving ? 'Saving...' : 'Update'),
+              child: const Text('Update'),
             ),
           ],
         ),

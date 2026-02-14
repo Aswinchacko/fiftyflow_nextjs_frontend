@@ -152,7 +152,14 @@ final _router = GoRouter(
   initialLocation: '/',
   redirect: (context, state) async {
     final auth = context.read<AuthProvider>();
-    await auth.checkAuth();
+    final isShellRoute = state.matchedLocation == '/' ||
+        state.matchedLocation.startsWith('/transactions') ||
+        state.matchedLocation.startsWith('/add') ||
+        state.matchedLocation.startsWith('/settings');
+    // Only block on API for auth/login flows; skip for tab switches (already in shell)
+    if (!isShellRoute || !auth.isAuthenticated) {
+      await auth.checkAuth();
+    }
     if (!context.mounted) return null;
 
     final isLoggingIn = state.matchedLocation == '/login' || state.matchedLocation == '/register';
@@ -179,7 +186,7 @@ final _router = GoRouter(
     GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
     GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => _MainLayoutShell(navigationShell: navigationShell),
+      builder: (context, state, navigationShell) => _DataErrorHandler(child: _MainLayoutShell(navigationShell: navigationShell)),
       branches: [
         StatefulShellBranch(
           navigatorKey: _shellNavigatorKeys[0],
@@ -209,6 +216,30 @@ final _router = GoRouter(
     ),
   ],
 );
+
+class _DataErrorHandler extends StatefulWidget {
+  final Widget child;
+
+  const _DataErrorHandler({required this.child});
+
+  @override
+  State<_DataErrorHandler> createState() => _DataErrorHandlerState();
+}
+
+class _DataErrorHandlerState extends State<_DataErrorHandler> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<DataProvider>().onError = (msg) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: AppTheme.danger));
+      };
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 class _MainLayoutShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;

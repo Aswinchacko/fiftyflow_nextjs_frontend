@@ -26,7 +26,22 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   final _noteController = TextEditingController();
   String _type = 'expense';
   String _category = 'wants';
-  bool _sending = false;
+  bool _wasVisible = false;
+
+  void _resetIfReturning() {
+    final isVisible = ModalRoute.of(context)?.isCurrent ?? false;
+    if (isVisible && !_wasVisible) {
+      _wasVisible = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {
+          _amount = '0';
+          _noteController.clear();
+        });
+      });
+    } else if (!isVisible) {
+      _wasVisible = false;
+    }
+  }
 
   @override
   void initState() {
@@ -64,28 +79,23 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     });
   }
 
-  Future<void> _submit() async {
+  void _submit() {
     final amt = double.tryParse(_amount) ?? 0;
     if (amt <= 0) return;
-    final signed = _type == 'expense' ? -amt : amt;
-    setState(() => _sending = true);
-    try {
-      await context.read<DataProvider>().addTransaction({
-        'name': _noteController.text.trim().isEmpty ? (_type == 'expense' ? 'Expense' : 'Income') : _noteController.text.trim(),
-        'type': _type == 'expense' ? 'paid' : 'received',
-        'amount': signed,
-        'icon': _type == 'expense' ? 'wallet' : 'dollar',
-        'category': _type == 'expense' ? _category : null,
-      });
-      if (mounted) context.go('/');
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: AppTheme.danger));
-    }
-    if (mounted) setState(() => _sending = false);
+    final data = context.read<DataProvider>();
+    data.addTransaction({
+      'name': _noteController.text.trim().isEmpty ? (_type == 'expense' ? 'Expense' : 'Income') : _noteController.text.trim(),
+      'type': _type == 'expense' ? 'paid' : 'received',
+      'amount': amt,
+      'icon': _type == 'expense' ? 'wallet' : 'dollar',
+      'category': _type == 'expense' ? _category : null,
+    }).catchError((_) {});
+    context.go('/');
   }
 
   @override
   Widget build(BuildContext context) {
+    _resetIfReturning();
     final data = context.watch<DataProvider>();
     final amt = double.tryParse(_amount) ?? 0;
     final valid = amt > 0;
@@ -171,17 +181,17 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           Padding(
             padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
             child: GestureDetector(
-              onTap: valid && !_sending ? _submit : null,
+              onTap: valid ? _submit : null,
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 decoration: BoxDecoration(
-                  gradient: valid && !_sending ? AppTheme.primaryGradient : null,
-                  color: valid && !_sending ? null : AppTheme.muted.withOpacity(0.3),
+                  gradient: valid ? AppTheme.primaryGradient : null,
+                  color: valid ? null : AppTheme.muted.withOpacity(0.3),
                   borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 ),
                 alignment: Alignment.center,
-                child: Text(_sending ? 'Adding...' : 'Add', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
+                child: const Text('Add', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
               ),
             ),
           ),

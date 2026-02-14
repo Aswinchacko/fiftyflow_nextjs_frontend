@@ -117,10 +117,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: const Text('Cancel', style: TextStyle(color: AppTheme.muted)),
                 ),
                 GestureDetector(
-                  onTap: () async {
+                  onTap: () {
                     final v = double.tryParse(_budgetController.text) ?? 0;
-                    await data.setMonthlyBudget(v);
-                    if (mounted) setState(() => _editBudget = false);
+                    data.setMonthlyBudget(v).catchError((_) {});
+                    setState(() => _editBudget = false);
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

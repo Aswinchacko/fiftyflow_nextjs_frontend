@@ -26,15 +26,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  static final _emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+
   Future<void> _submit() async {
     setState(() => _error = null);
-    if (_name.text.trim().isEmpty || _email.text.trim().isEmpty || _password.text.isEmpty) {
+    final name = _name.text.trim();
+    final email = _email.text.trim().toLowerCase();
+    final password = _password.text;
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
       setState(() => _error = 'All fields required');
+      return;
+    }
+    if (!_emailRegex.hasMatch(email)) {
+      setState(() => _error = 'Please enter a valid email address');
       return;
     }
     setState(() => _loading = true);
     try {
-      await context.read<AuthProvider>().register(_name.text.trim(), _email.text.trim(), _password.text);
+      await context.read<AuthProvider>().register(name, email, password);
       if (mounted) context.go('/');
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));

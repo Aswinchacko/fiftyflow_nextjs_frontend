@@ -46,15 +46,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _loading = false);
   }
 
-  Future<void> _saveBudget() async {
+  void _saveBudget() {
     final val = double.tryParse(_budgetController.text) ?? 0;
     if (val <= 0) return;
-    setState(() => _loading = true);
-    try {
-      await context.read<DataProvider>().setMonthlyBudget(val);
-      if (mounted) context.go('/');
-    } catch (_) {}
-    setState(() => _loading = false);
+    context.read<DataProvider>().setMonthlyBudget(val).catchError((_) {});
+    context.go('/');
   }
 
   @override
@@ -112,7 +108,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ),
                     const Spacer(),
-                    _PrimaryBtn(onPressed: _budgetController.text.isEmpty || _loading ? null : _saveBudget, loading: _loading, label: "Let's go"),
+                    _PrimaryBtn(onPressed: _budgetController.text.isEmpty ? null : _saveBudget, loading: false, label: "Let's go"),
                   ],
                 ),
         ),

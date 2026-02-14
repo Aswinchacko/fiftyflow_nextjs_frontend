@@ -1,33 +1,46 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String _baseUrl = 'https://fiftyflow-backend.onrender.com';
 const _tokenKey = 'expense_tracker_access_token';
 const _refreshKey = 'expense_tracker_refresh_token';
 
+final _secureStorage = const FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
 class ApiClient {
   static Future<String?> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_tokenKey);
+    var v = await _secureStorage.read(key: _tokenKey);
+    if (v == null) v = await _migrateFromPrefs(_tokenKey);
+    return v;
   }
 
   static Future<String?> _getRefreshToken() async {
+    var v = await _secureStorage.read(key: _refreshKey);
+    if (v == null) v = await _migrateFromPrefs(_refreshKey);
+    return v;
+  }
+
+  static Future<String?> _migrateFromPrefs(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_refreshKey);
+    final v = prefs.getString(key);
+    if (v != null) {
+      await _secureStorage.write(key: key, value: v);
+      await prefs.remove(key);
+    }
+    return v;
   }
 
   static Future<void> _setTokens(String? access, String? refresh) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (access != null) await prefs.setString(_tokenKey, access);
-    if (refresh != null) await prefs.setString(_refreshKey, refresh);
+    if (access != null) await _secureStorage.write(key: _tokenKey, value: access);
+    if (refresh != null) await _secureStorage.write(key: _refreshKey, value: refresh);
   }
 
   static Future<void> clearTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_tokenKey);
-    await prefs.remove(_refreshKey);
+    await _secureStorage.delete(key: _tokenKey);
+    await _secureStorage.delete(key: _refreshKey);
   }
 
   static Future<String?> _refresh() async {

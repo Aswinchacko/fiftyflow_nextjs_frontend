@@ -98,15 +98,18 @@ class DataProvider with ChangeNotifier {
 
   bool get hasInitiallyLoaded => _hasInitiallyLoaded;
 
+  void Function(String)? onError;
+
   Future<void> setMonthlyBudget(double val) async {
     final prev = _monthlyBudget;
     _monthlyBudget = val;
     notifyListeners();
     try {
       await ApiClient.putBudget({'monthlyBudget': val, 'budgetRule': _budgetRule});
-    } catch (_) {
+    } catch (e) {
       _monthlyBudget = prev;
       notifyListeners();
+      onError?.call(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -116,44 +119,91 @@ class DataProvider with ChangeNotifier {
     notifyListeners();
     try {
       await ApiClient.putBudget({'monthlyBudget': _monthlyBudget, 'budgetRule': rule});
-    } catch (_) {
+    } catch (e) {
       _budgetRule = prev;
       notifyListeners();
+      onError?.call(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
+  /// Optimistic: add locally, navigate immediately, sync in background.
   Future<Map<String, dynamic>> addTransaction(Map<String, dynamic> t) async {
     final icon = t['type'] == 'paid' ? 'wallet' : 'dollar';
     final category = t['type'] == 'paid' ? (t['category'] ?? 'wants') : null;
+    final amt = (t['amount'] as num).toDouble();
+    final signed = t['type'] == 'paid' ? -amt : amt;
+    final optimistic = {
+      'id': 'pending-${DateTime.now().millisecondsSinceEpoch}',
+      'name': t['name'],
+      'type': t['type'],
+      'amount': signed,
+      'icon': t['icon'] ?? icon,
+      'category': category,
+      'date': DateTime.now().toIso8601String(),
+    };
+    _transactions = [optimistic, ..._transactions];
+    notifyListeners();
+
     final body = {
       'name': t['name'],
       'type': t['type'],
-      'amount': ((t['amount'] as num)).toDouble(),
+      'amount': amt,
       'icon': t['icon'] ?? icon,
       if (category != null) 'category': category,
     };
-    final added = await ApiClient.addTransaction(body);
-    _transactions = [added, ..._transactions];
-    notifyListeners();
-    return added;
+    try {
+      final added = await ApiClient.addTransaction(body);
+      _transactions = _transactions.map((x) => x['id'] == optimistic['id'] ? added : x).toList();
+      notifyListeners();
+      return added;
+    } catch (e) {
+      _transactions = _transactions.where((x) => x['id'] != optimistic['id']).toList();
+      notifyListeners();
+      onError?.call(e.toString().replaceFirst('Exception: ', ''));
+      rethrow;
+    }
   }
 
+  /// Optimistic: update locally, sync in background.
   Future<void> updateTransaction(String id, Map<String, dynamic> t) async {
+    final amt = (t['amount'] as num).toDouble().abs();
     final body = {
       'name': t['name'],
       'type': t['type'],
-      'amount': (t['amount'] as num).toDouble(),
+      'amount': amt,
       'icon': t['icon'] ?? 'wallet',
       'category': t['type'] == 'paid' ? (t['category'] ?? 'wants') : null,
     };
-    final updated = await ApiClient.updateTransaction(id, body);
-    _transactions = _transactions.map((x) => x['id'] == id ? updated : x).toList();
+    final prev = _transactions.firstWhere((x) => x['id'] == id);
+    final optimistic = {...prev, ...t, 'amount': t['type'] == 'paid' ? -(t['amount'] as num).toDouble() : (t['amount'] as num).toDouble()};
+    _transactions = _transactions.map((x) => x['id'] == id ? optimistic : x).toList();
     notifyListeners();
+
+    try {
+      final updated = await ApiClient.updateTransaction(id, body);
+      _transactions = _transactions.map((x) => x['id'] == id ? updated : x).toList();
+      notifyListeners();
+    } catch (e) {
+      _transactions = _transactions.map((x) => x['id'] == id ? prev : x).toList();
+      notifyListeners();
+      onError?.call(e.toString().replaceFirst('Exception: ', ''));
+      rethrow;
+    }
   }
 
+  /// Optimistic: remove locally, sync in background.
   Future<void> deleteTransaction(String id) async {
-    await ApiClient.deleteTransaction(id);
+    final removed = _transactions.where((x) => x['id'] == id).toList();
     _transactions = _transactions.where((x) => x['id'] != id).toList();
     notifyListeners();
+
+    try {
+      await ApiClient.deleteTransaction(id);
+    } catch (e) {
+      _transactions = [...removed, ..._transactions];
+      notifyListeners();
+      onError?.call(e.toString().replaceFirst('Exception: ', ''));
+      rethrow;
+    }
   }
 }
