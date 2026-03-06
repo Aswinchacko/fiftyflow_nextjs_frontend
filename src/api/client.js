@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')
+// VITE_API_URL for prod. In dev, '' uses Vite proxy → localhost:3000
+const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : 'http://localhost:3000')).replace(/\/$/, '')
 
 const TOKEN_KEY = 'expense_tracker_access_token'
 const REFRESH_KEY = 'expense_tracker_refresh_token'

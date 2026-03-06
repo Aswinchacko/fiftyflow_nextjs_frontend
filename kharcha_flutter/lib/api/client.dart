@@ -4,7 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const String _baseUrl = 'https://fiftyflow-backend.onrender.com';
+// Next.js backend. For Android emulator use http://10.0.2.2:3000
+const String _baseUrl = 'http://localhost:3000';
 const _tokenKey = 'expense_tracker_access_token';
 const _refreshKey = 'expense_tracker_refresh_token';
 
